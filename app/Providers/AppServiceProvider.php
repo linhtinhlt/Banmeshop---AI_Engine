@@ -23,6 +23,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // if (config('app.env') !== 'local') {
+        //     URL::forceScheme('https');
+        // }
+          URL::forceScheme('https');
         //
         Passport::enablePasswordGrant();
         // Passport::routes();
