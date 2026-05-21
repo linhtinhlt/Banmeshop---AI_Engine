@@ -8,24 +8,20 @@
 
   "require": {
     "php": "^8.2",
-    "laravel/framework": "^12.0",
-    "laravel/tinker": "^2.10",
-
+    "anhskohbo/no-captcha": "^3.5",
+    "automattic/woocommerce": "^3.1",
+    "barryvdh/elfinder-flysystem-driver": "^0.4.3",
     "guzzlehttp/guzzle": "^7.2",
+    "laravel/framework": "^12.0",
     "laravel/passport": "^12.3",
     "laravel/sanctum": "^4.0",
+    "laravel/tinker": "^2.10",
     "laravel/ui": "^4.2",
-
-    "maatwebsite/excel": "^3.1",
     "league/flysystem-aws-s3-v3": "^3.0",
-    "spatie/laravel-google-cloud-storage": "^2.2",
-    "spatie/laravel-sitemap": "^7.2",
-
-    "automattic/woocommerce": "^3.1",
-    "anhskohbo/no-captcha": "^3.5",
     "league/glide": "^2.0",
-
-    "barryvdh/elfinder-flysystem-driver": "^0.4.3"
+    "maatwebsite/excel": "^3.1",
+    "spatie/laravel-google-cloud-storage": "^2.2",
+    "spatie/laravel-sitemap": "^7.2"
   },
 
   "require-dev": {

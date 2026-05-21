@@ -94,6 +94,92 @@
                                 </a>
                             </div>
                         </div>
+                        <div class="col-span-12 sm:col-span-6 xl:col-span-3 intro-y">
+                            <div class="report-box zoom-in">
+                                
+                                <a href="{{ route('aisuggestion.index') }}" title="AI đề xuất nhập hàng">
+                                    
+                                    <div class="box p-5">
+
+                                        <div class="flex">
+                                            
+                                            <i data-lucide="bot" class="report-box__icon text-primary"></i>
+
+                                            <div class="ml-auto">
+                                            </div>
+
+                                        </div>
+
+
+                                        <div class="text-3xl font-medium leading-8 mt-6">
+                                            {{ Number_format($aiRestockCount,0,'.',',') }}
+                                        </div>
+
+
+                                        <div class="text-base text-slate-500 mt-1">
+                                            Phát hiện mặt hàng cần nhập
+                                        </div>
+
+                                    </div>
+
+                                </a>
+
+                            </div>
+                        </div>
+                        <div class="col-span-12 sm:col-span-6 xl:col-span-3 intro-y">
+                            <div class="report-box zoom-in">        
+                                <a href="{{ route('clearance.alert.index') }}" title="Sản phẩm có cảnh báo">           
+                                    <div class="box p-5">
+                                        <div class="flex">
+                                            <i data-lucide="alert-triangle" class="report-box__icon text-danger"></i>
+                                            <div class="ml-auto">
+                                            </div>
+
+                                        </div>
+                                        <div class="text-3xl font-medium leading-8 mt-6">
+                                            {{ Number_format($aiClearanceCount,0,'.',',') }}
+                                        </div>
+
+                                        <div class="text-base text-slate-500 mt-1">
+                                            Sản phẩm có cảnh báo 
+                                        </div>
+                                    </div>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-span-12 sm:col-span-6 xl:col-span-3 intro-y">
+                            <div class="report-box zoom-in">
+                                
+                                <a href="{{ route('clearance.campaign.list') }}" title="Chiến dịch đang chạy">
+                                    
+                                    <div class="box p-5">
+
+                                        <div class="flex">
+                                            
+                                            <i data-lucide="badge-percent" class="report-box__icon text-warning"></i>
+
+                                            <div class="ml-auto">
+                                            </div>
+
+                                        </div>
+
+
+                                        <div class="text-3xl font-medium leading-8 mt-6">
+                                            {{ Number_format($aiCampaignCount,0,'.',',') }}
+                                        </div>
+
+
+                                        <div class="text-base text-slate-500 mt-1">
+                                            Chiến dịch đang chạy
+                                        </div>
+
+                                    </div>
+
+                                </a>
+
+                            </div>
+                        </div>
+
                     </div>
                 </div>
                 <!-- END: General Report -->

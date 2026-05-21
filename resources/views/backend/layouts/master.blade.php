@@ -15,6 +15,7 @@ $detail = \App\Models\SettingDetail::find(1);
     <!-- BEGIN: Head -->
     <head>
         @include('backend.layouts.head')
+         <script src="https://cdn.tailwindcss.com"></script>
         
     </head>
     <!-- END: Head -->
@@ -39,6 +40,11 @@ $detail = \App\Models\SettingDetail::find(1);
         </div>
         
         @include('backend.layouts.footer')
+
+        @yield('scripts')
+
+        {{-- Chart.js --}}
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     </body>
 </html>
 

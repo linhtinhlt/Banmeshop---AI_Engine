@@ -89,7 +89,7 @@
                   </a>
               </li>
               <li>
-                  <a href="{{route('warehouseout.create')}}" class="side-menu {{$active_menu=='wo_add'?'side-menu--active':''}}">
+                  <a href="{{route('warehouseout.campaign.create')}}" class="side-menu {{$active_menu=='wo_add'?'side-menu--active':''}}">
                       <div class="side-menu__icon"> <i data-lucide="plus"></i> </div>
                       <div class="side-menu__title"> Thêm xuất kho</div>
                   </a>
@@ -123,6 +123,77 @@
              
           </ul>
       </li>
+        <!--Trung tam AI  -->
+    <li>
+    <a href="javascript:;" class="side-menu side-menu{{($active_menu=='ai_dashboard' ||$active_menu=='ai_restock' ||$active_menu=='ai_po' ||$active_menu=='ai_warnings' ||$active_menu=='ai_promotion') ? 'side-menu--active' : '' }}">
+        <div class="side-menu__icon"> <i data-lucide="cpu"></i></div>
+        <div class="side-menu__title">
+            Trung tâm AI
+            <div class="side-menu__sub-icon"><i data-lucide="chevron-down"></i></div>
+        </div>
+    </a>
+    <ul class="{{(
+            $active_menu=='ai_dashboard' ||
+            $active_menu=='ai_restock' ||
+            $active_menu=='ai_po' ||
+            $active_menu=='ai_warnings' ||
+            $active_menu=='ai_promotion'
+        ) ? 'side-menu__sub-open' : '' }}">
+
+                <li>
+                    <a href="{{ route('aisuggestion.index') }}" class="side-menu {{$active_menu=='ai_restock'?'side-menu--active':''}}">
+                        <div class="side-menu__icon"> 
+                            <i data-lucide="zap"></i>
+                        </div>
+                        <div class="side-menu__title"> 
+                            AI đề xuất nhập hàng
+                        </div>
+                    </a>
+                </li>
+
+                <li>
+                    <a href="{{ route('ai.reports') }}" 
+                    class="side-menu {{$active_menu=='ai_report'?'side-menu--active':''}}">
+                        <div class="side-menu__icon"> 
+                            <i data-lucide="bar-chart"></i> 
+                        </div>
+                        <div class="side-menu__title"> 
+                            AI Dashboard
+                        </div>
+                    </a>
+                </li>
+
+                <li>
+                    <a href="{{ route('clearance.alert.index') }}" 
+                    class="side-menu {{ $active_menu == 'ai_warnings' ? 'side-menu--active' : '' }}">
+                        
+                        <div class="side-menu__icon"> 
+                            <i data-lucide="trending-down"></i> 
+                        </div>
+
+                        <div class="side-menu__title"> 
+                            Cảnh báo & xả hàng
+                        </div>
+                    </a>
+                </li>
+
+                        {{-- Chương trình khuyến mãi --}}
+                <li>
+                    <a href="{{ route('clearance.campaign.list') }}"
+                    class="side-menu {{$active_menu=='ai_promotion' ? 'side-menu--active' : '' }}">
+                        <div class="side-menu__icon">
+                           <i data-lucide="ticket"></i>
+                        </div>
+
+                        <div class="side-menu__title">
+                            Chương trình khuyến mãi
+                        </div>
+                    </a>
+                </li>
+
+
+    </ul>
+    </li>
         <!--Quan ly kho menu  -->
         <li>
           <a href="javascript:;" class="side-menu  class="side-menu {{($active_menu=='combo_list'|| $active_menu=='ic_list'|| $active_menu=='wtd_list'||$active_menu=='wtp_list'||   $active_menu=='des_inv' || $active_menu=='wm_trans' || $active_menu=='wi_trans'|| $active_menu=='sup_list'|| $active_menu=='i_list'|| $active_menu=='bi_list'|| $active_menu =='wh_add'|| $active_menu=='wh_list'    )?'side-menu--active':''}}">
@@ -133,6 +204,19 @@
               </div>
           </a>
           <ul class="{{($active_menu=='combo_list'||$active_menu=='ic_list'|| $active_menu=='wtd_list'||$active_menu=='wtp_list' ||   $active_menu=='des_inv' || $active_menu=='wm_trans'|| $active_menu=='wi_trans'|| $active_menu=='sup_list'||$active_menu=='wi_add'||$active_menu=='wi_list'||$active_menu=='i_list'||$active_menu=='bi_list'|| $active_menu =='wh_add'|| $active_menu=='wh_list' )?'side-menu__sub-open':''}}">
+
+                <li>
+                    <a href="{{ route('aisuggestion.details') }}" 
+                    class="side-menu {{$active_menu=='ai_po'?'side-menu--active':''}}">
+                        <div class="side-menu__icon"> 
+                            <i data-lucide="package-check"></i> 
+                        </div>
+                        <div class="side-menu__title"> 
+                            Danh sách nhập hàng
+                        </div>
+                    </a>
+                </li>
+ 
                 <li>
                   <a href="{{route('warehousein.index')}}" class="side-menu {{$active_menu=='wi_list'?'side-menu--active':''}}">
                       <div class="side-menu__icon"> <i data-lucide="corner-up-right"></i> </div>

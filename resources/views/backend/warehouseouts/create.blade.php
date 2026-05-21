@@ -183,7 +183,7 @@
                                 <div id="ticket" class="tab-pane active" role="tabpanel" aria-labelledby="ticket-tab">
                                     
                                     <div class="flex mt-5">
-                                        <button id='btnstore' class="btn btn-primary w-32 shadow-md ml-auto">Lưu</button>
+                                        <button type="button" id='btnstore' class="btn btn-primary w-32 shadow-md ml-auto">Lưu</button>
                                     </div>
                                 </div>
                             
@@ -324,7 +324,9 @@ var tong = 0;
 $(document).ready(function(){ //Your code here 
    
 
-$('#btnstore').on( "click", function() {
+$(document).off('click','#btnstore').one('click','#btnstore', function(e) {
+
+    e.preventDefault();
     $('#btnstore').prop('disabled', true);
     var wh_id = document.getElementById('warehouse_id').value;
     var iptotalcost = document.getElementById('totalcost').value;

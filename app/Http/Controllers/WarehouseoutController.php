@@ -249,6 +249,54 @@ class WarehouseoutController extends Controller
 
     }
 
+    public function createCampaign()
+    {
+        $func = "warout_add";
+
+        if(!$this->check_function($func))
+        {
+            return redirect()->route('unauthorized');
+        }
+
+        $active_menu = "wo_add";
+
+        $breadcrumb = '
+        <li class="breadcrumb-item"><a href="#">/</a></li>
+        <li class="breadcrumb-item active">
+            Bán hàng chiến dịch
+        </li>';
+
+        $warehouses =
+            Warehouse::where('status','active')
+                ->orderBy('id','ASC')
+                ->get();
+
+        $bankaccounts =
+            Bankaccount::where('status','active')
+                ->orderBy('id','ASC')
+                ->get();
+
+        $deliveries =
+            User::where('role','delivery')
+                ->where('status','active')
+                ->orderBy('id','ASC')
+                ->get();
+
+        $user = auth()->user();
+
+
+        return view(
+            'backend.warehouseouts.create_campaign',
+            compact(
+                'breadcrumb',
+                'active_menu',
+                'warehouses',
+                'bankaccounts',
+                'user',
+                'deliveries'
+            )
+        );
+    }
     /**
      * Store a newly created resource in storage.
      */
@@ -443,8 +491,7 @@ class WarehouseoutController extends Controller
                     $product_detail['doc_type']='wo'; //loai xuat la phieu xuat ban hang
                     WarehouseoutDetail::c_create($product_detail,$cost_extra);
                     InventoryDetail::create($product_detail);
-
-                
+                                    
                 }
             
                 ///create SupTransaction

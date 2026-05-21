@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 class AdminController extends Controller
 {
     /**
@@ -113,6 +114,160 @@ class AdminController extends Controller
           $sql10 = "select id, full_name,budget, phone from users where budget < 0 order by budget  asc limit 10";
           $data['debtcus'] = \DB::select($sql10);
           $data['logs'] = \App\Models\Log::orderBy('id','desc')->limit(30)->get();
+
+$latestWeek =
+    DB::table(
+        'replenishment_decisions'
+    )->max(
+        'forecast_week_start_date'
+    );
+
+$data['aiRestockCount'] =
+    DB::table(
+        'replenishment_decisions as rd'
+    )
+
+    ->leftJoin(
+        'product_classifications as pc',
+        'rd.product_id',
+        '=',
+        'pc.product_id'
+    )
+
+    ->where(
+        'rd.forecast_week_start_date',
+        $latestWeek
+    )
+
+    ->where(
+        'rd.forecast',
+        '>',
+        0
+    )
+
+    ->whereNotIn(
+        DB::raw(
+            "CONCAT(pc.abc_class,pc.xyz_class)"
+        ),
+        ['BZ','CZ']
+    )
+
+    ->whereRaw(
+        "COALESCE(rd.target_level,0)
+        -
+        COALESCE(rd.opening_stock,0)
+        > 0"
+    )
+
+    ->distinct(
+        'rd.product_id'
+    )
+
+    ->count(
+        'rd.product_id'
+    );          
+
+
+$service = app(\App\Services\InventoryWarningService::class);
+
+$weekStart = date('Y-m-d', strtotime('monday this week'));
+
+$forecastSub = DB::table('replenishment_decisions')
+    ->select(
+        'product_id',
+        DB::raw('MAX(forecast) as forecast')
+    )
+    ->whereDate(
+        'forecast_week_start_date',
+        $weekStart
+    )
+    ->groupBy(
+        'product_id'
+    );
+
+$invSub = DB::table('inventories')
+    ->select(
+        'product_id',
+        DB::raw('SUM(quantity) as quantity')
+    )
+    ->groupBy(
+        'product_id'
+    );
+
+$fifoMap = DB::table('warehouse_in_details')
+    ->where('is_deleted',0)
+    ->orderBy('created_at','asc')
+    ->get()
+    ->groupBy('product_id');
+
+$moveMap = DB::table('inventory_details')
+    ->where('operation',-1)
+    ->orderBy('created_at','asc')
+    ->get()
+    ->groupBy('product_id');
+
+$allRows = DB::table('products')
+    ->leftJoinSub(
+        $invSub,
+        'inv',
+        'products.id',
+        '=',
+        'inv.product_id'
+    )
+    ->leftJoin(
+        'product_classifications as pc',
+        'products.id',
+        '=',
+        'pc.product_id'
+    )
+    ->leftJoinSub(
+        $forecastSub,
+        'fc',
+        'products.id',
+        '=',
+        'fc.product_id'
+    )
+    ->whereRaw(
+        'COALESCE(inv.quantity,0) > 0'
+    )
+    ->select(
+        'products.id',
+        'products.photo',
+        'products.price_in',
+        DB::raw(
+            'COALESCE(products.price,products.price_out,0) as price_sell'
+        ),
+        DB::raw(
+            'COALESCE(inv.quantity,0) as stock'
+        ),
+        DB::raw(
+            'COALESCE(fc.forecast,0) as forecast'
+        ),
+        'pc.abc_class',
+        'pc.xyz_class'
+    )
+    ->get();
+
+$allCollection = $allRows
+    ->map(fn($item)=>
+        $service->transformRow(
+            $item,
+            [],
+            $fifoMap,
+            $moveMap
+        )
+    )
+    ->filter()
+    ->values();
+
+$data['aiClearanceCount'] =
+    $service
+        ->calcStats(
+            $allCollection
+        )['red_count'];
+
+
+          $data['aiCampaignCount'] = DB::table('sale_programs')->where('status','active')->count();
           return view ('backend.index', $data);
      }
    public function in_month_view()

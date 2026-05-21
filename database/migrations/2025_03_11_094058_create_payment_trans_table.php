@@ -21,7 +21,7 @@ class CreatePaymentTransTable extends Migration
             $table->text('body')->nullable(); // text DEFAULT NULL
             $table->dateTime('transaction_date')->nullable(); // datetime DEFAULT NULL
             $table->timestamps(); // created_at and updated_at
-            $table->string('order_id'); // Đảm bảo order_id là VARCHAR(255), tránh lỗi integer
+            $table->unsignedBigInteger('order_id')->nullable(); // Đảm bảo order_id là VARCHAR(255), tránh lỗi integer
         });
     }
 

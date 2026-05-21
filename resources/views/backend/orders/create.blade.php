@@ -77,7 +77,7 @@
                                 <div class="flex">
                                     <input type="text" id='customer_search' 
                                         class="form-control py-3   " placeholder="Tên hoặc số điện thoại">
-                                    <button id ="btn_shownew" class=" btn btn-primary w-32 shadow-md ml-auto" style="width:50px">
+                                    <button type="button" id ="btn_shownew" class=" btn btn-primary w-32 shadow-md ml-auto" style="width:50px">
                                         <i data-lucide="user-plus"   ></i>
                                     </button>
                                 </div>
@@ -127,7 +127,7 @@
                                 <div id="ticket" class="tab-pane active" role="tabpanel" aria-labelledby="ticket-tab">
                                     
                                     <div class="flex mt-5">
-                                        <button id='btnstore' class="btn btn-primary w-32 shadow-md ml-auto">Lưu</button>
+                                        <button type="button" id='btnstore' class="btn btn-primary w-32 shadow-md ml-auto">Lưu</button>
                                     </div>
                                 </div>
                             

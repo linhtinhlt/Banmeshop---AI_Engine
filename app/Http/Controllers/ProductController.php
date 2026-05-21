@@ -307,29 +307,61 @@ class ProductController extends Controller
     
     public function productJsearchwf(Request $request)
     {
-        if($request->data && $request->warehouse_id)
-        { 
-            $searchdata =$request->data;
-            $sdatas = explode(" ",$searchdata);
+        if ($request->data && $request->warehouse_id) {
+            $searchdata = $request->data;
+            $sdatas = explode(" ", $searchdata);
             $searchdata = implode("%", $sdatas);
-
             $wh_id = $request->warehouse_id;
-            
-            $query = "(select product_id ,quantity from inventories where wh_id = ".$wh_id."  ) as np";
+
+            $query_inv = "(select product_id, quantity from inventories where wh_id = " . $wh_id . ") as np";
+
             $products = DB::table('products')
-             ->select ('products.id','products.title','products.photo','products.price_avg as price','np.quantity','products.expired','products.type')
-             ->where('title','LIKE','%'.$searchdata.'%') 
-             ->leftJoin(\DB::raw($query),'products.id','=','np.product_id')
-             ->where('np.quantity','>',0)
-             ->where('stock','>',0)
-             ->orderBy('products.title','asc')
-             ->get();
-             return response()->json(['msg'=>$products,'status'=>true]);
+                ->select(
+                    'products.id', 'products.title', 'products.photo',
+                    'products.price_avg as price', 'products.price_in', 'products.price_out',
+                    'products.expired', 'products.type', 'np.quantity'
+                )
+                ->leftJoin(\DB::raw($query_inv), 'products.id', '=', 'np.product_id')
+                ->where('title', 'LIKE', '%' . $searchdata . '%')
+                ->where('np.quantity', '>', 0)
+                ->where('stock', '>', 0) // Giả định trường stock là tổng tồn kho hệ thống
+                ->orderBy('products.title', 'asc')
+                ->get();
+
+            foreach ($products as $product) {
+                $saleItem = DB::table('sale_program_items as i')
+                    ->join('sale_programs as sp', 'i.sale_program_id', '=', 'sp.id')
+                    ->where('i.product_id', $product->id)
+                    ->where('i.item_type', 'sale')
+                    ->where('sp.status', 'active')
+                    ->whereDate('sp.end_date', '>=', now())
+                    ->select('i.id', 'i.sale_price', 'i.gift_qty', 'sp.end_date')
+                    ->first();
+
+                if ($saleItem) {
+                    $giftItem = DB::table('sale_program_items as gi')
+                        ->join('products as gp', 'gi.product_id', '=', 'gp.id')
+                        ->where('gi.parent_item_id', $saleItem->id)
+                        ->where('gi.item_type', 'gift')
+                        ->select('gp.title')
+                        ->first();
+
+                    $product->campaign_price = $saleItem->sale_price;
+                    $product->campaign_end = $saleItem->end_date;
+                    $product->gift_qty = $saleItem->gift_qty;
+                    $product->gift_name = $giftItem->title ?? '';
+                } else {
+                    $product->campaign_price = null;
+                    $product->campaign_end = null;
+                    $product->gift_qty = 0;
+                    $product->gift_name = '';
+                }
+            }
+
+            return response()->json(['msg' => $products, 'status' => true]);
         }
-        else
-        {
-            return response()->json(['msg'=>'','status'=>false]);
-        }
+
+        return response()->json(['msg' => '', 'status' => false]);
     }
     public function productJsearchic(Request $request)
     {
@@ -405,67 +437,76 @@ class ProductController extends Controller
             return response()->json(['msg'=>'','status'=>false]);
         }
     }
-
     public function productJsearchwo(Request $request)
     {
         if($request->data && $request->warehouse_id)
         { 
-            $searchdata =$request->data;
-            $sdatas = explode(" ",$searchdata);
+            $searchdata = $request->data;
+            $sdatas = explode(" ", $searchdata);
             $searchdata = implode("%", $sdatas);
 
             $wh_id = $request->warehouse_id;
             $customer_id = $request->customer_id;
             $customer = \App\Models\User::find($customer_id);
-            // return $customer;
-            if(  $customer == null || $customer->ugroup_id ==null)
-            {
-                //  return 'b';
-                $query = "(select product_id ,quantity from inventories where wh_id = ".$wh_id.") as np";
-                // $query1 = "(select product_id ,price from group_prices where wh_id = ".$wh_id.") as np";
-                $products = DB::table('products')
-                 ->select ('products.id','products.title','products.photo','products.price_in as price_in','products.price_out as price_out','products.price as price','products.price_avg as price_avg','products.sold','products.type','np.quantity','products.expired','products.unit')
-                 ->where('title','LIKE','%'.$searchdata.'%')
-                
-                 ->leftJoin(\DB::raw($query),'products.id','=','np.product_id')
-                 ->where(function($query_sub)  
-                 {
-                    $query_sub->where('np.quantity','>',0)
-                           ->orwhere('products.type', 'service');
-                 })
-                 ->orderBy('products.sold','desc')
-                 ->get();
-                 return response()->json(['msg'=>$products,'status'=>true]);
-            }
-            else
-            {
-                // return 'a';
-                $query = "(select product_id ,quantity from inventories where wh_id = ".$wh_id.") as np";
-                $query1 = "(select product_id ,price from group_prices where ugroup_id = ".$customer->ugroup_id.") as up";
-                $products = DB::table('products')
-                 ->select ('products.id','products.title','products.photo','products.price_in as price_in','products.price_out as price_out','products.price as price','products.price_avg as price_avg','products.sold','products.type','np.quantity','products.expired','products.unit')
-                 ->where('title','LIKE','%'.$searchdata.'%')
-                 ->leftJoin(\DB::raw($query),'products.id','=','np.product_id')
-                 ->leftJoin(\DB::raw($query1),'products.id','=','up.product_id')
-                 ->where(function($query_sub)  
-                 {
-                    $query_sub->where('np.quantity','>',0)
-                           ->orwhere('products.type', 'service');
-                 })
-                 ->orderBy('products.title','asc')
-                 ->get();
-                 return response()->json(['msg'=>$products,'status'=>true]);
-            }
-            
-            
-           
-        }
-        else
-        {
-            return response()->json(['msg'=>'','status'=>false]);
-        }
-    }
 
+            $query_inv = "(select product_id ,quantity from inventories where wh_id = ".$wh_id.") as np";
+            
+            $db_query = DB::table('products')
+                ->select ('products.id','products.title','products.photo','products.price_in','products.price_out','products.price','products.price_avg','products.sold','products.type','np.quantity','products.expired','products.unit')
+                ->where('title','LIKE','%'.$searchdata.'%')
+                ->leftJoin(\DB::raw($query_inv),'products.id','=','np.product_id')
+                ->where(function($query_sub)  
+                {
+                    $query_sub->where('np.quantity','>',0)
+                        ->orwhere('products.type', 'service');
+                });
+
+            if($customer && $customer->ugroup_id) {
+                $query_group = "(select product_id ,price from group_prices where ugroup_id = ".$customer->ugroup_id.") as up";
+                $db_query->leftJoin(\DB::raw($query_group),'products.id','=','up.product_id')
+                        ->orderBy('products.title','asc');
+            } else {
+                $db_query->orderBy('products.sold','desc');
+            }
+
+            $products = $db_query->get();
+
+            // Xử lý giá khuyến mãi xả hàng
+            foreach($products as $product) {
+                $saleItem = DB::table('sale_program_items as i')
+                    ->join('sale_programs as sp','i.sale_program_id','=','sp.id')
+                    ->where('i.product_id',$product->id)
+                    ->where('i.item_type','sale')
+                    ->where('sp.status','active')
+                    ->whereDate('sp.end_date','>=',now())
+                    ->select('i.id','i.sale_price','i.gift_qty','sp.end_date')
+                    ->first();
+
+                if($saleItem) {
+                    $giftItem = DB::table('sale_program_items as gi')
+                        ->join('products as gp','gi.product_id','=','gp.id')
+                        ->where('gi.parent_item_id',$saleItem->id)
+                        ->where('gi.item_type','gift')
+                        ->select('gp.title')->first();
+
+                    // Cực kỳ quan trọng: Gán giá sale vào price chính để tính toán đúng
+                    $product->price = $saleItem->sale_price; 
+                    
+                    $product->campaign_price = $saleItem->sale_price;
+                    $product->campaign_end = $saleItem->end_date;
+                    $product->gift_qty = $saleItem->gift_qty;
+                    $product->gift_name = $giftItem->title ?? '';
+                } else {
+                    $product->campaign_price = null;
+                    $product->campaign_end = null;
+                    $product->gift_qty = 0;
+                    $product->gift_name = '';
+                }
+            }
+            return response()->json(['msg'=>$products,'status'=>true]);
+        }
+        return response()->json(['msg'=>'','status'=>false]);
+    }
     public function productJsearchms(Request $request)
     {
         if($request->data )

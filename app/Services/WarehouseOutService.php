@@ -139,19 +139,23 @@ class WarehouseOutService
         }
     }
 
-    protected function createProductOutDetail($wo, $data, $detail, $cost_extra,$vat_rate = 0)
+    protected function createProductOutDetail($wo, $data, $detail, $cost_extra)
     {
+        $actual_price = $detail['price'];
+
         $product_detail = [
             'wo_id' => $wo->id,
             'wh_id' => $data['wh_id'],
             'product_id' => $detail['id'],
             'quantity' => $detail['quantity'],
-            'price' => $detail['price'],
+            'price' => $actual_price, // GHI ĐÈ GIÁ KM VÀO ĐÂY ĐỂ TÍNH LỢI NHUẬN
+            'sale_program_id' => $detail['sale_program_id'] ?? null,
             'operation' => -1,
             'doc_id' => $wo->id,
             'doc_type' => 'wo',
         ];
 
+        // --- CÁC LOGIC TỒN KHO VÀ SERIES (GIỮ NGUYÊN) ---
         $inv = Inventory::where('product_id', $detail['id'])->where('wh_id', $data['wh_id'])->first();
         $product_detail['prebalance'] = $inv ? $inv->quantity : 0;
 
@@ -165,7 +169,8 @@ class WarehouseOutService
         $count_n = ($detail['seri'] != '') ? count($series) : 0;
         $sold_noseri = $detail['quantity'] - $count_n;
 
-        Inventory::subProductInv($detail['id'], $data['wh_id'], $detail['quantity'], $detail['price'], $cost_extra );
+        // Cập nhật tồn kho cũng phải dùng actual_price để tính giá vốn chính xác
+        Inventory::subProductInv($detail['id'], $data['wh_id'], $detail['quantity'], $actual_price, $cost_extra );
         $in_ids = Inventory::updateWarehouseLastIn($detail['id'], $data['wh_id'], $sold_noseri);
 
         foreach ($series as $seri) {
@@ -173,32 +178,240 @@ class WarehouseOutService
             if ($seri == '') continue;
 
             $wi_seri = WarehouseinDetailSeries::where('seri', $seri)->where('product_id', $detail['id'])->where('is_sold', 0)->first();
-            $wi_seri->is_sold = 1;
-            $wi_seri->save();
+            if($wi_seri) {
+                $wi_seri->is_sold = 1;
+                $wi_seri->save();
 
-            \App\Models\WarehouseoutDetailSeries::create([
-                'wo_id' => $wo->id,
-                'seri' => $seri,
-                'product_id' => $detail['id'],
-                'in_id' => $wi_seri->id,
-                'doc_type' => 'wo',
-            ]);
+                WarehouseoutDetailSeries::create([
+                    'wo_id' => $wo->id,
+                    'seri' => $seri,
+                    'product_id' => $detail['id'],
+                    'in_id' => $wi_seri->id,
+                    'doc_type' => 'wo',
+                ]);
 
-            $detail_in = WarehouseInDetail::where('doc_id', $wi_seri->wi_id)
-                ->where('is_deleted', 0)
-                ->where('product_id', $wi_seri->product_id)
-                ->first();
+                $detail_in = WarehouseInDetail::where('doc_id', $wi_seri->wi_id)
+                    ->where('is_deleted', 0)
+                    ->where('product_id', $wi_seri->product_id)
+                    ->first();
 
-            $in_id = Inventory::updateWarehouseInDetails($detail['id'], $data['wh_id'], $detail_in);
-            $in_ids[] = $in_id;
+                $in_id = Inventory::updateWarehouseInDetails($detail['id'], $data['wh_id'], $detail_in);
+                $in_ids[] = $in_id;
+            }
         }
 
         $product_detail['in_ids'] = json_encode($in_ids);
 
-        WarehouseoutDetail::c_create($product_detail, $cost_extra,$vat_rate);
+        // Gọi Model để lưu (Chỉ truyền 2 tham số như bản cũ của bạn)
+        WarehouseoutDetail::c_create($product_detail, $cost_extra);
+        
         InventoryDetail::create($product_detail);
+
+        // Cập nhật bảng theo dõi chiến dịch
+        $this->updateCampaignTracking($detail['id'], $detail['quantity'], $actual_price);
     }
- 
+
+    protected function updateCampaignTracking(
+        $productId,
+        $qty,
+        $salePrice
+    )
+    {
+
+        $tracking = DB::table(
+            'sale_program_trackings as t'
+        )
+
+            ->join(
+                'sale_programs as sp',
+                't.sale_program_id',
+                '=',
+                'sp.id'
+            )
+
+
+            // đúng sản phẩm
+            ->where(
+                't.product_id',
+                $productId
+            )
+
+
+            // campaign active
+            ->where(
+                'sp.status',
+                'active'
+            )
+
+
+            // còn tồn
+            ->where(
+                't.stock_now',
+                '>',
+                0
+            )
+
+
+            // chưa hết giờ
+            ->where(
+                'sp.end_timestamp',
+                '>',
+                time()
+            )
+
+
+            ->select(
+                't.*'
+            )
+
+            ->first();
+
+
+
+        if(!$tracking){
+
+            return;
+
+        }
+
+
+
+        $product = Product::find(
+            $productId
+        );
+
+
+        $costPrice =
+            $product->price_in ?? 0;
+
+
+
+        // tồn mới
+        $newStock = max(
+
+            0,
+
+            $tracking->stock_now - $qty
+
+        );
+
+
+
+        // hết hàng → stop campaign
+        if($newStock <= 0){
+
+            DB::table(
+                'sale_programs'
+            )
+
+            ->where(
+                'id',
+                $tracking->sale_program_id
+            )
+
+            ->update([
+
+                'status' =>
+                    'completed'
+
+            ]);
+
+        }
+
+
+
+        // update tracking
+        DB::table(
+            'sale_program_trackings'
+        )
+
+        ->where(
+            'id',
+            $tracking->id
+        )
+
+        ->update([
+
+            'qty_sold' =>
+
+                $tracking->qty_sold + $qty,
+
+
+            'stock_now' =>
+
+                $newStock,
+
+
+            'revenue_sale' =>
+
+                $tracking->revenue_sale +
+
+                ($qty * $salePrice),
+
+
+            'capital_recovered' =>
+
+                $tracking->capital_recovered +
+
+                ($qty * $costPrice),
+
+
+            'updated_at' =>
+
+                now()
+
+        ]);
+
+    }
+    protected function rollbackCampaignTracking($productId,$qty,$salePrice)
+    {
+        $tracking = DB::table('sale_program_trackings as t')
+            ->join('sale_programs as sp','t.sale_program_id','=','sp.id')
+            ->where('t.product_id',$productId)
+            ->where('sp.status','active')
+            ->select('t.*')
+            ->first();
+
+        
+        if(!$tracking){
+            return;
+        }
+
+        $product = Product::find($productId);
+
+        $costPrice = $product->price_in ?? 0;
+
+        DB::table('sale_program_trackings')
+            ->where('id',$tracking->id)
+            ->update([
+
+                'qty_sold'=>
+                    max(
+                        0,
+                        $tracking->qty_sold - $qty
+                    ),
+
+                'stock_now'=>
+                    $tracking->stock_now + $qty,
+
+                'revenue_sale'=>
+                    max(
+                        0,
+                        $tracking->revenue_sale -
+                        ($qty * $salePrice)
+                    ),
+
+                'capital_recovered'=>
+                    max(
+                        0,
+                        $tracking->capital_recovered -
+                        ($qty * $costPrice)
+                    ),
+
+                'updated_at'=>now()
+            ]);
+    }
+
     public function update(Request $request, string $id): array
     {
 
@@ -283,9 +496,20 @@ class WarehouseOutService
             $dout = WarehouseOut::log_change($oldWO);
             $oldDetails = WarehouseoutDetail::where('wo_id', $oldWO->id)->where('doc_type', 'wo')->where('is_deleted', 0)->get();
             foreach ($oldDetails as $item) {
-                WarehouseoutDetail::deleteDetailProVersion($item, $oldWO->cost_extra, $oldWO->wh_id, $dout->id);
-            }
 
+                $this->rollbackCampaignTracking(
+                    $item->product_id,
+                    $item->quantity,
+                    $item->price
+                );
+
+                WarehouseoutDetail::deleteDetailProVersion(
+                    $item,
+                    $oldWO->cost_extra,
+                    $oldWO->wh_id,
+                    $dout->id
+                );
+            }
             SupTransaction::removeSubTrans($oldWO->suptrans_id, 'dout', $dout->id);
 
             if ($oldWO->paidtrans_ids) {
@@ -391,9 +615,28 @@ class WarehouseOutService
             $dout = \App\Models\WarehouseOut::log_change($wo);
 
             // Xóa chi tiết sản phẩm
-            $details = \App\Models\WarehouseoutDetail::where('wo_id', $wo->id)->where('doc_type', 'wo')->where('is_deleted', 0)->get();
+            $details = WarehouseoutDetail::where(
+                    'wo_id',
+                    $wo->id
+                )
+                ->where('doc_type','wo')
+                ->where('is_deleted',0)
+                ->get();
+
             foreach ($details as $dtpro) {
-                \App\Models\WarehouseoutDetail::deleteDetailProVersion($dtpro, $wo->cost_extra, $wo->wh_id, $dout->id);
+
+                $this->rollbackCampaignTracking(
+                    $dtpro->product_id,
+                    $dtpro->quantity,
+                    $dtpro->price
+                );
+
+                WarehouseoutDetail::deleteDetailProVersion(
+                    $dtpro,
+                    $wo->cost_extra,
+                    $wo->wh_id,
+                    $dout->id
+                );
             }
 
             // Xoá giao dịch công nợ
@@ -580,6 +823,12 @@ class WarehouseOutService
                 $product_detail['price'],
                 $cost_extra
             );
+
+            $this->rollbackCampaignTracking(
+                $detail['id'],
+                $detail['quantity'],
+                $detail['price']
+            );
         }
 
         // Tạo công nợ
@@ -667,11 +916,29 @@ class WarehouseOutService
 
         $din = Warehouseout::log_change($edittingReturn);
         foreach ($detailpros as $dtpro) {
-            $wo_detail = WarehouseoutDetail::where('wo_id', $previousWarehouseout->id)
-                ->where('doc_type', 'wo')
-                ->where('is_deleted', 0)
-                ->where('product_id', $dtpro->product_id)->first();
-            WarehouseoutDetail::deleteReturnDetailProVersion($dtpro, $wo_detail, $edittingReturn->cost_extra, $edittingReturn->wh_id, $din->id);
+
+            $this->updateCampaignTracking(
+                $dtpro->product_id,
+                $dtpro->quantity,
+                $dtpro->price
+            );
+
+            $wo_detail = WarehouseoutDetail::where(
+                    'wo_id',
+                    $previousWarehouseout->id
+                )
+                ->where('doc_type','wo')
+                ->where('is_deleted',0)
+                ->where('product_id',$dtpro->product_id)
+                ->first();
+
+            WarehouseoutDetail::deleteReturnDetailProVersion(
+                $dtpro,
+                $wo_detail,
+                $edittingReturn->cost_extra,
+                $edittingReturn->wh_id,
+                $din->id
+            );
         }
 
         SupTransaction::removeSubTrans($edittingReturn->suptrans_id, 'dout', $din->id);
@@ -816,13 +1083,29 @@ class WarehouseOutService
         $din = WarehouseOut::log_change($oldwarehousein);
 
         foreach ($detailpros as $dtpro) {
-            $wo_detail = WarehouseoutDetail::where('wo_id', $woold->id)
-                ->where('doc_type', 'wo')
-                ->where('is_deleted', 0)
-                ->where('product_id', $dtpro->product_id)
+
+            $this->updateCampaignTracking(
+                $dtpro->product_id,
+                $dtpro->quantity,
+                $dtpro->price
+            );
+
+            $wo_detail = WarehouseoutDetail::where(
+                    'wo_id',
+                    $woold->id
+                )
+                ->where('doc_type','wo')
+                ->where('is_deleted',0)
+                ->where('product_id',$dtpro->product_id)
                 ->first();
 
-            WarehouseoutDetail::deleteReturnDetailProVersion($dtpro, $wo_detail, $oldwarehousein->cost_extra, $oldwarehousein->wh_id, $din->id);
+            WarehouseoutDetail::deleteReturnDetailProVersion(
+                $dtpro,
+                $wo_detail,
+                $oldwarehousein->cost_extra,
+                $oldwarehousein->wh_id,
+                $din->id
+            );
         }
 
         SupTransaction::removeSubTrans($oldwarehousein->suptrans_id, 'dout', $din->id);

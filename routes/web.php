@@ -252,9 +252,30 @@ Route::group(['prefix' => 'admin/', 'middleware' => 'auth'], function () {
         Route::get('storeinvoice/{id}', [\App\Http\Controllers\WarehouseinController::class, 'storeinvoice'])->name('warehousein.storeinvoice');
         Route::post('savestoreinvoice', [\App\Http\Controllers\WarehouseinController::class, 'savestoreinvoice'])->name('warehousein.savestoreinvoice');
 
-    
-    
-
+    /// AI Suggestion section (Đề xuất nhập hàng từ AI)
+        Route::get('aisuggestion', [\App\Http\Controllers\AiSuggestionController::class, 'index'])->name('aisuggestion.index');
+        Route::post('aisuggestion_approve', [\App\Http\Controllers\AiSuggestionController::class, 'approve'])->name('aisuggestion.approve');
+        
+        Route::get('i-suggestion_details',[\App\Http\Controllers\AiSuggestionController::class, 'details'])->name('aisuggestion.details');
+        Route::post('receipt_send',[\App\Http\Controllers\AiSuggestionController::class, 'sendReceipt'])->name('aisuggestion.send');
+        Route::get('aisuggestion/edit/{id}', [\App\Http\Controllers\AiSuggestionController::class, 'edit'])->name('aisuggestion.edit');
+        Route::post('aisuggestion/update/{id}', [\App\Http\Controllers\AiSuggestionController::class, 'update'])->name('aisuggestion.update');
+        Route::delete('aisuggestion/delete/{id}', [\App\Http\Controllers\AiSuggestionController::class, 'delete'])->name('aisuggestion.delete');
+        Route::get('/ai-suggestion/get-chart', [\App\Http\Controllers\AiSuggestionController::class, 'getChartData'])->name('aisuggestion.get_chart');
+        Route::get('aisuggestion/export/{id}',[\App\Http\Controllers\AiSuggestionController::class,'exportExcel'])->name('aisuggestion.export');
+        
+        Route::get('/ai/reports', [\App\Http\Controllers\AIReportController::class, 'dashboard'])->name('ai.reports');
+        Route::get('/ai/group/{group}', [\App\Http\Controllers\AIReportController::class, 'groupDetailPage'])->name('ai.group.detail');;
+        Route::get('/ai/product-chart/{id}', [\App\Http\Controllers\AIReportController::class, 'productChart']);
+        
+        /// Clearance Alert section (Cảnh báo xả hàng tồn)  Route::resource('clearance', \App\Http\Controllers\ClearanceAlertController::class);  Route::get('clearance_action/{id}', [\App\Http\Controllers\ClearanceAlertController::class, 'action'])->name('clearance.action'); // Giao diện xử lý xả hàng (giảm giá/hoàn trả)
+        Route::get('/clearance-alert', [\App\Http\Controllers\ClearanceAlertController::class, 'warnings'])->name('clearance.alert.index');
+        Route::get('/clearance-alert/campaign/create', [\App\Http\Controllers\ClearanceAlertController::class, 'createCampaign'])->name('clearance.campaign.create');
+        Route::post('/clearance-alert/campaign/store', [\App\Http\Controllers\ClearanceAlertController::class, 'storeCampaign'])->name('clearance.campaign.store');
+        Route::post('/clearance-alert/campaign/delete/{id}',[\App\Http\Controllers\ClearanceAlertController::class,'deleteCampaign'])->name('clearance.campaign.delete');
+        Route::get('/clearance-alert/campaigns', [\App\Http\Controllers\ClearanceAlertController::class, 'campaignList'])->name('clearance.campaign.list');
+        Route::post('/product/search-gift',[\App\Http\Controllers\ProductController::class,'productJmodsearch'])->name('product.search.gift');   
+        Route::get('/clearance-alert/campaign/{id}',[\App\Http\Controllers\ClearanceAlertController::class,'campaignDetail'])->name('clearance.campaign.detail');
         /// Supplier section
         Route::resource('supplier', \App\Http\Controllers\SupplierController::class);
         Route::get('supplier_search', [\App\Http\Controllers\SupplierController::class, 'supplierSearch'])->name('supplier.search');
@@ -306,6 +327,9 @@ Route::group(['prefix' => 'admin/', 'middleware' => 'auth'], function () {
         Route::get('warehouseout_getProductListReturn', [\App\Http\Controllers\WarehouseoutController::class, 'getProductListReturn'])->name('warehouseout.getProductListReturn');
         Route::post('warehouseout_warehouseoutDestroyReturndetail', [\App\Http\Controllers\WarehouseoutController::class, 'warehouseoutDestroyReturndetail'])->name('warehouseout.warehouseoutDestroyReturndetail');
         Route::get('warehouseout_exportInvoiceFromWarehouseOut', [\App\Http\Controllers\WarehouseoutController::class, 'exportInvoiceFromWarehouseOut'])->name('warehouseout.exportInvoiceFromWarehouseOut');
+      
+      
+        Route::get('warehouseout_campaign_create',[\App\Http\Controllers\WarehouseoutController::class, 'createCampaign'])->name('warehouseout.campaign.create');
 
         Route::resource('invoiceout', \App\Http\Controllers\InvoiceOutController::class);
         Route::get('invoiceout_edituser/{id}', [\App\Http\Controllers\InvoiceOutController::class, 'edituser'])->name('invoiceout.edituser');;

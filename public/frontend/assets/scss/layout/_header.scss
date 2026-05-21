@@ -2917,3 +2917,96 @@ header {
     left: 0;
     z-index: 1;
 }
+
+header.header-style-5.bm-header .bm-topbar{
+  background:#c41718 !important;
+  padding:10px 0 !important;
+}
+
+header.header-style-5.bm-header .bm-topbar .bm-wrap{
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:20px !important;
+}
+
+header.header-style-5.bm-header .bm-logo .bm-brand-link{
+  display:flex !important;
+  align-items:center !important;
+  text-decoration:none !important;
+}
+
+header.header-style-5.bm-header .bm-brand-icon{
+  width:42px !important;
+  height:42px !important;
+  object-fit:contain !important;
+  margin-right:10px !important;
+}
+
+header.header-style-5.bm-header .bm-brand-text{
+  color:#fff !important;
+  font-weight:800 !important;
+  font-size:22px !important;
+  letter-spacing:1px !important;
+  text-transform:uppercase !important;
+}
+
+header.header-style-5.bm-header .bm-search{
+  flex:1 !important;
+  max-width:720px !important;
+}
+
+header.header-style-5.bm-header .bm-search-form{
+  display:flex !important;
+  background:#fff !important;
+  border-radius:999px !important;
+  overflow:hidden !important;
+  height:42px !important;
+}
+
+header.header-style-5.bm-header .bm-search-form input{
+  flex:1 !important;
+  border:0 !important;
+  outline:0 !important;
+  padding:0 18px !important;
+  font-size:14px !important;
+}
+
+header.header-style-5.bm-header .bm-search-form button{
+  border:0 !important;
+  background:#ffd000 !important;
+  padding:0 22px !important;
+  font-weight:700 !important;
+  cursor:pointer !important;
+}
+
+header.header-style-5.bm-header .bm-actions{
+  display:flex !important;
+  align-items:center !important;
+  gap:16px !important;
+  white-space:nowrap !important;
+}
+
+header.header-style-5.bm-header .bm-actions a{
+  color:#fff !important;
+  text-decoration:none !important;
+  font-size:14px !important;
+  display:flex !important;
+  align-items:center !important;
+  gap:6px !important;
+}
+
+header.header-style-5.bm-header .bm-actions a:hover{
+  text-decoration:underline !important;
+}
+
+@media (max-width:991px){
+  header.header-style-5.bm-header .bm-topbar .bm-wrap{
+    flex-wrap:wrap !important;
+  }
+  header.header-style-5.bm-header .bm-search{
+    order:3 !important;
+    width:100% !important;
+    max-width:100% !important;
+  }
+}
