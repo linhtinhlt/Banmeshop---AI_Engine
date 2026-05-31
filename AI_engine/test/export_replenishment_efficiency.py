@@ -87,7 +87,7 @@ def get_stock_map(
     )
 
 
-def get_week_movement_map():
+def get_real_order_map():
 
     query = """
     SELECT
@@ -114,19 +114,11 @@ def get_week_movement_map():
 
         ) as week,
 
-        COALESCE(
-
-            SUM(
-
-                quantity * operation
-
-            ),
-
-            0
-
-        ) as movement
+        SUM(quantity) as order_qty
 
     FROM inventory_details
+
+    WHERE doc_type = 'wi'
 
     GROUP BY
 
@@ -147,7 +139,7 @@ def get_week_movement_map():
         ):
 
         int(
-            row["movement"]
+            row["order_qty"]
         )
 
         for _, row in df.iterrows()
@@ -158,7 +150,7 @@ def process_group(
 
     csv_file,
 
-    movement_map
+    real_order_map
 ):
 
     df = pd.read_csv(
@@ -214,8 +206,7 @@ def process_group(
         )
 
     real_opening_list = []
-    real_ending_list = []
-    real_replenishment_list = []
+    real_order_list = []
 
     for _, row in df.iterrows():
 
@@ -227,13 +218,7 @@ def process_group(
             "Mã_SP"
         ]
 
-        demand = int(
-            row[
-                "Bán_Thực_Tế"
-            ]
-        )
-
-        opening_stock = int(
+        real_opening = int(
 
             stock_by_week[
                 week
@@ -243,9 +228,9 @@ def process_group(
             )
         )
 
-        movement = int(
+        real_order = int(
 
-            movement_map.get(
+            real_order_map.get(
                 (
                     pid,
                     week
@@ -254,34 +239,12 @@ def process_group(
             )
         )
 
-        ending_stock = (
-
-            opening_stock
-            +
-            movement
-        )
-
-        replenishment = max(
-
-            0,
-
-            ending_stock
-            +
-            demand
-            -
-            opening_stock
-        )
-
         real_opening_list.append(
-            opening_stock
+            real_opening
         )
 
-        real_ending_list.append(
-            ending_stock
-        )
-
-        real_replenishment_list.append(
-            replenishment
+        real_order_list.append(
+            real_order
         )
 
     df[
@@ -289,12 +252,8 @@ def process_group(
     ] = real_opening_list
 
     df[
-        "Real_Tồn_Cuối"
-    ] = real_ending_list
-
-    df[
-        "Real_Bổ_Sung"
-    ] = real_replenishment_list
+        "Real_Nhập"
+    ] = real_order_list
 
     df[
         "Real_Hàng_Cũ_Dùng"
@@ -314,7 +273,7 @@ def process_group(
     ] = np.minimum(
 
         df[
-            "Real_Bổ_Sung"
+            "Real_Nhập"
         ],
 
         np.maximum(
@@ -338,7 +297,7 @@ def process_group(
     ] = np.where(
 
         df[
-            "Real_Bổ_Sung"
+            "Real_Nhập"
         ] > 0,
 
         df[
@@ -348,7 +307,7 @@ def process_group(
         /
 
         df[
-            "Real_Bổ_Sung"
+            "Real_Nhập"
         ]
 
         * 100,
@@ -431,7 +390,7 @@ def process_group(
             "Mã_SP":
                 "nunique",
 
-            "Real_Bổ_Sung":
+            "Real_Nhập":
                 "sum",
 
             "Real_Hàng_Mới_Dùng":
@@ -450,7 +409,7 @@ def process_group(
     ] = np.where(
 
         weekly[
-            "Real_Bổ_Sung"
+            "Real_Nhập"
         ] > 0,
 
         weekly[
@@ -460,7 +419,7 @@ def process_group(
         /
 
         weekly[
-            "Real_Bổ_Sung"
+            "Real_Nhập"
         ]
 
         * 100,
@@ -517,9 +476,9 @@ def process_group(
                 "Mã_SP"
             ].max(),
 
-        "Real_Bổ_Sung":
+        "Real_Nhập":
             weekly[
-                "Real_Bổ_Sung"
+                "Real_Nhập"
             ].sum(),
 
         "Real_Hàng_Mới_Dùng":
@@ -552,7 +511,7 @@ def process_group(
                     max(
 
                         weekly[
-                            "Real_Bổ_Sung"
+                            "Real_Nhập"
                         ].sum(),
 
                         1
@@ -625,32 +584,63 @@ def process_group(
         ignore_index=True
     )
 
+    summary_row = {
+
+        "Nhóm": group_name,
+
+        "SKU":
+            total_row["Mã_SP"],
+
+        "Nhập thực tế":
+            total_row["Real_Nhập"],
+
+        "Tiêu thụ mới thực tế":
+            total_row["Real_Hàng_Mới_Dùng"],
+
+        "Nhập AI":
+            total_row["AI_Nhập_Thêm"],
+
+        "Tiêu thụ mới AI":
+            total_row["AI_Hàng_Mới_Dùng"],
+
+        "Hiệu quả thực tế (%)":
+            total_row["Real_Efficiency_%"],
+
+        "Hiệu quả AI (%)":
+            total_row["AI_Efficiency_%"],
+
+        "Chênh lệch (%)":
+            total_row["Improve_%"]
+    }
+
     weekly.columns = [
 
         "Tuần",
 
         "SKU",
 
-        "Bổ sung thực tế",
+        "Nhập thực tế",
 
-        "Tiêu thụ hàng mới thực tế",
+        "Tiêu thụ mới thực tế",
 
         "Nhập AI",
 
-        "Tiêu thụ hàng mới AI",
+        "Tiêu thụ mới AI",
 
         "Hiệu quả thực tế (%)",
 
         "Hiệu quả AI (%)",
 
-        "Chênh lệch AI (%)"
+        "Chênh lệch (%)"
     ]
 
     return (
 
         group_name,
 
-        weekly
+        weekly,
+
+        summary_row
     )
 
 
@@ -661,9 +651,11 @@ def export_excel():
         f"{INPUT_FOLDER}/simulation_*.csv"
     )
 
-    movement_map = (
-        get_week_movement_map()
+    real_order_map = (
+        get_real_order_map()
     )
+
+    summary_rows = []
 
     with pd.ExcelWriter(
 
@@ -688,19 +680,111 @@ def export_excel():
 
                 matched[0],
 
-                movement_map
+                real_order_map
             )
 
             if not result:
                 continue
-            group_name, weekly_df = result
+
+            group_name, weekly_df, summary_row = result
+
+            summary_rows.append(
+                summary_row
+            )
+
             weekly_df.to_excel(
+
                 writer,
 
                 sheet_name=group_name,
 
                 index=False
             )
+
+        summary_df = pd.DataFrame(
+            summary_rows
+        )
+
+        avg_row = {
+
+            "Nhóm": "TRUNG BÌNH",
+
+            "SKU":
+                round(
+                    summary_df["SKU"].mean(),
+                    0
+                ),
+
+            "Nhập thực tế":
+                round(
+                    summary_df["Nhập thực tế"].mean(),
+                    2
+                ),
+
+            "Tiêu thụ mới thực tế":
+                round(
+                    summary_df["Tiêu thụ mới thực tế"].mean(),
+                    2
+                ),
+
+            "Nhập AI":
+                round(
+                    summary_df["Nhập AI"].mean(),
+                    2
+                ),
+
+            "Tiêu thụ mới AI":
+                round(
+                    summary_df["Tiêu thụ mới AI"].mean(),
+                    2
+                ),
+
+            "Hiệu quả thực tế (%)":
+                round(
+                    summary_df[
+                        "Hiệu quả thực tế (%)"
+                    ].mean(),
+                    2
+                ),
+
+            "Hiệu quả AI (%)":
+                round(
+                    summary_df[
+                        "Hiệu quả AI (%)"
+                    ].mean(),
+                    2
+                ),
+
+            "Chênh lệch (%)":
+                round(
+                    summary_df[
+                        "Chênh lệch (%)"
+                    ].mean(),
+                    2
+                )
+        }
+
+        summary_df = pd.concat(
+
+            [
+                summary_df,
+
+                pd.DataFrame(
+                    [avg_row]
+                )
+            ],
+
+            ignore_index=True
+        )
+
+        summary_df.to_excel(
+
+            writer,
+
+            sheet_name="SUMMARY",
+
+            index=False
+        )
 
     print(
         f"\n✅ {OUTPUT_FILE}"

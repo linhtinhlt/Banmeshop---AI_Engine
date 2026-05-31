@@ -19,6 +19,12 @@ class Kernel extends ConsoleKernel
         // $schedule->command('backup:db')->daily();
         // $schedule->command('backup:db')->everyMinute(); 
         $schedule->command('backup:db')->cron('* * * * *'); 
+
+
+        // AI chạy tối chủ nhật 23h
+        $schedule->command('ai:run-suggestion')
+                 ->sundays()
+                 ->at('23:59');
     }
 
     /**

@@ -14,7 +14,7 @@
         </a>
     </div>
     <div class="mt-4 mb-5">
-        <div class="countdown-clock flex items-center gap-2" data-end="{{ $program->end_timestamp }}">
+        <div class="countdown-clock flex items-center gap-2" data-end="{{ $program->end_timestamp }}" data-status="{{ $program->status }}">
 
             <span class="cd-box flex items-center justify-center min-w-[40px] h-10 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 font-extrabold text-sm shadow-sm hover:bg-indigo-100 hover:-translate-y-0.5 transition-all">00</span>
 
@@ -172,14 +172,32 @@ document.addEventListener("DOMContentLoaded", function () {
             .querySelectorAll(".countdown-clock")
             .forEach(function(el){
 
+                
                 const end =
                     parseInt(el.dataset.end) * 1000;
+
+                const status =
+                    el.dataset.status;
 
                 let diff =
                     end - Date.now();
 
+                if(status === 'inactive'){
 
-                if(diff <= 0){
+                el.innerHTML =
+                  '<span class="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 font-bold text-sm">⏸ Đã dừng</span>';
+
+                    return;
+                }
+
+                if(status === 'expired'){
+
+                    el.innerHTML =
+                        '<span class="px-3 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-sm">⛔ Hết hạn</span>';
+
+                    return;
+                }
+                                if(diff <= 0){
 
                     el.innerHTML =
                         '<span class="px-3 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-sm">⛔ Đã kết thúc</span>';

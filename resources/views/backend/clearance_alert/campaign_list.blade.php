@@ -39,7 +39,7 @@
                             <div class="text-xs mt-1">Đến: {{ $p->end_date->format('d/m/Y') }}</div>
                         </td>
                         <td class="text-center">
-                            <div class="countdown-clock flex items-center justify-center gap-1.5" data-end="{{ $p->end_timestamp }}">
+                            <div class="countdown-clock flex items-center justify-center gap-1.5" data-end="{{ $p->end_timestamp }}" data-status="{{ $p->status }}">
 
                                 <span class="flex items-center justify-center min-w-[34px] h-8 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-xs shadow-sm">00</span>
 
@@ -57,16 +57,25 @@
 
                             </div>
                         </td>
-                        <td class="w-40">
-                            @if($p->status == 'active')
-                                <div class="flex items-center justify-center text-success">
-                                    <i data-lucide="check-square" class="w-4 h-4 mr-2"></i> Đang chạy
-                                </div>
-                            @else
-                                <div class="flex items-center justify-center text-danger">
-                                    <i data-lucide="x-circle" class="w-4 h-4 mr-2"></i> Đã dừng
-                                </div>
-                            @endif
+                        <td class="w-40 text-center">
+                            <div class="form-switch">
+                                <input
+                                    type="checkbox"
+                                    class="form-check-input program-toggle"
+                                    data-id="{{ $p->id }}"
+                                    {{ $p->status == 'active' ? 'checked' : '' }}
+                                    {{ $p->status == 'expired' ? 'disabled' : '' }}
+                                >
+                            </div>
+                            <div class="text-xs mt-1 status-text">
+                                @if($p->status == 'active')
+                                    Đang chạy
+                                @elseif($p->status == 'expired')
+                                    Hết hạn
+                                @else
+                                    Đã dừng
+                                @endif
+                            </div>
                         </td>
                         <td class="table-report__action w-56">
                             <div class="flex justify-center items-center gap-3">
@@ -121,12 +130,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 const end =
                     parseInt(el.dataset.end) * 1000;
-
+                const status = el.dataset.status;
                 let diff =
                     end - Date.now();
 
 
-                if (diff <= 0) {
+                if(status === 'expired'){
 
                     el.innerHTML =
                         '<span class="px-2 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold whitespace-nowrap">⛔ Hết hạn</span>';
@@ -134,6 +143,21 @@ document.addEventListener("DOMContentLoaded", function () {
                     return;
                 }
 
+                if(status === 'inactive'){
+
+                    el.innerHTML =
+                        '<span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs font-bold whitespace-nowrap">⏸ Đã dừng</span>';
+
+                    return;
+                }
+
+                if(diff <= 0){
+
+                    el.innerHTML =
+                        '<span class="px-2 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-bold whitespace-nowrap">⛔ Hết hạn</span>';
+
+                    return;
+                }
 
                 const days = Math.floor(diff / 86400000);
                 diff %= 86400000;
@@ -171,6 +195,159 @@ document.addEventListener("DOMContentLoaded", function () {
     updateClock();
 
     setInterval(updateClock, 1000);
+
+});
+
+document.querySelectorAll('.program-toggle').forEach(toggle => {
+
+    toggle.addEventListener('change', function (e) {
+        const id = toggle.dataset.id;
+        const actionText =
+            toggle.checked
+                ? 'BẬT'
+                : 'DỪNG';
+
+        // =========================
+        // CONFIRM
+        // =========================
+        if(!confirm(`Bạn muốn ${actionText} chương trình này?`)){
+
+            toggle.checked = !toggle.checked;
+
+            return;
+        }
+
+        // khóa tạm tránh spam click
+        toggle.disabled = true;
+
+            fetch(
+                `{{ route('clearance.campaign.toggle',['id'=>'__ID__']) }}`
+                    .replace('__ID__', id),
+            {
+            method: 'POST',
+
+            headers: {
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            }
+
+        })
+
+        .then(res => res.json())
+
+        .then(res => {
+
+            console.log(res);
+            const row =
+                toggle.closest('tr');
+
+            const clock =
+                row.querySelector('.countdown-clock');
+
+            const statusText =
+                row.querySelector('.status-text');
+
+            // =========================
+            // SUCCESS
+            // =========================
+            if(res.success){
+
+                // UPDATE TOGGLE UI
+                toggle.checked =
+                    res.status === 'active';
+
+                // UPDATE CLOCK STATUS
+                clock.dataset.status =
+                    res.status;
+
+                // UPDATE TEXT
+                if(res.status === 'active'){
+
+                    statusText.innerText =
+                        'Đang chạy';
+
+                }
+                else if(res.status === 'expired'){
+
+                    statusText.innerText =
+                        'Hết hạn';
+
+                    toggle.disabled = true;
+                }
+                else if(res.status === 'inactive'){
+
+                    statusText.innerText =
+                        'Đã dừng';
+                }
+
+                Toastify({
+
+                    text: res.message,
+
+                    duration: 2000,
+
+                    gravity: "top",
+
+                    position: "right",
+
+                    backgroundColor: "#16a34a",
+
+                }).showToast();
+
+            }
+
+            // =========================
+            // FAIL
+            // =========================
+            else{
+
+                if(res.status === 'expired'){
+
+                    toggle.checked = false;
+
+                    toggle.disabled = true;
+
+                    const row = toggle.closest('tr');
+
+                    const clock =
+                        row.querySelector('.countdown-clock');
+
+                    const statusText =
+                        row.querySelector('.status-text');
+
+                    clock.dataset.status = 'expired';
+
+                    statusText.innerText = 'Hết hạn';
+                }
+                alert(res.message);
+            }
+
+        })
+
+        .catch(() => {
+
+            Toastify({
+
+                text: 'Có lỗi xảy ra',
+
+                duration: 2500,
+
+                gravity: "top",
+
+                position: "right",
+
+                backgroundColor: "#dc2626",
+
+            }).showToast();
+
+        })
+
+        .finally(() => {
+                toggle.disabled = false;
+        });
+
+    });
 
 });
 </script>

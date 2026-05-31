@@ -9,6 +9,7 @@ use App\Models\SaleProgram; // Nhớ tạo Model cho bảng này nhé
 use App\Models\SaleProgramItem;
 use App\Services\InventoryWarningService;
 use App\Models\Warehouse;
+use Carbon\Carbon;
 
 class ClearanceAlertController extends Controller
 {
@@ -384,25 +385,6 @@ $moveMap = DB::table(
 
             ]);
 
-            $saleItem=SaleProgramItem::create([
-
-                    'sale_program_id'=>$program->id,
-
-                    'product_id'=>$product->id,
-
-                    'item_type'=>'sale',
-
-                    'original_price'=>$originalPrice,
-
-                    'cost_price'=>$costPrice,
-
-                    'discount_pct'=>$request->discount_pct,
-
-                    'sale_price'=>$salePrice
-
-                ]);
-
-
 
             /*
             =====================
@@ -508,6 +490,22 @@ $moveMap = DB::table(
     // ==========================================
     public function campaignList()
     {
+        SaleProgram::where('status','!=','expired')
+        ->get()
+        ->each(function($p){
+
+            if(
+                now()->gt(
+                    Carbon::parse($p->end_date)
+                        ->endOfDay()
+                )
+            ){
+                $p->update([
+                    'status'=>'expired'
+                ]);
+            }
+
+        });
         // withCount('items') sẽ tự động tạo ra biến $program->items_count
         $programs = SaleProgram::withCount('saleItems')
             ->orderBy('id', 'desc')
@@ -703,4 +701,50 @@ $moveMap = DB::table(
             )
         );
     }
+
+ public function toggleStatus($id)
+{
+    $program = SaleProgram::findOrFail($id);
+
+    // =========================
+    // AUTO EXPIRED
+    // ========================
+
+    if(now()->gt(
+        Carbon::parse($program->end_date)->endOfDay()
+    ))
+    {
+        $program->status = 'expired';
+        $program->save();
+
+        return response()->json([
+            'success' => true,
+            'status' => 'expired',
+            'message' => 'Chương trình đã hết hạn'
+        ]);
+    }
+
+    // =========================
+    // TOGGLE
+    // =========================
+    $program->status =
+        $program->status == 'active'
+        ? 'inactive'
+        : 'active';
+
+    // SAVE DB
+    $program->save();
+
+    return response()->json([
+
+        'success' => true,
+
+        'status'  => $program->status,
+
+        'message' => $program->status == 'active'
+                        ? 'Đã bật chương trình'
+                        : 'Đã dừng chương trình'
+
+    ]);
+}
 }

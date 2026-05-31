@@ -276,6 +276,7 @@ Route::group(['prefix' => 'admin/', 'middleware' => 'auth'], function () {
         Route::get('/clearance-alert/campaigns', [\App\Http\Controllers\ClearanceAlertController::class, 'campaignList'])->name('clearance.campaign.list');
         Route::post('/product/search-gift',[\App\Http\Controllers\ProductController::class,'productJmodsearch'])->name('product.search.gift');   
         Route::get('/clearance-alert/campaign/{id}',[\App\Http\Controllers\ClearanceAlertController::class,'campaignDetail'])->name('clearance.campaign.detail');
+        Route::post('/clearance-alert/campaign/toggle/{id}',[\App\Http\Controllers\ClearanceAlertController::class, 'toggleStatus'])->name('clearance.campaign.toggle');
         /// Supplier section
         Route::resource('supplier', \App\Http\Controllers\SupplierController::class);
         Route::get('supplier_search', [\App\Http\Controllers\SupplierController::class, 'supplierSearch'])->name('supplier.search');
